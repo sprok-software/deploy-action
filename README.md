@@ -57,6 +57,9 @@ If you prefer an API token instead of OIDC, create a **GitHub deploy** preset to
 ```json
 {
   "slug": "my-game",
+  "description": "Short plain-text description (up to 500 characters).",
+  "category": "game",
+  "tags": ["arcade", "multiplayer"],
   "deploy": {
     "dir": ".",
     "include": ["index.html", "sprok.json", "src/**", "assets/**"],
@@ -68,6 +71,8 @@ If you prefer an API token instead of OIDC, create a **GitHub deploy** preset to
   }
 }
 ```
+
+`description`, `category`, and `tags` act as **initial defaults** when creating or first importing an artifact — they never overwrite existing edits or resurrect fields cleared later in Sprok.
 
 ## How delta uploads work
 

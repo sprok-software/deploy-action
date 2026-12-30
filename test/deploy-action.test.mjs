@@ -272,3 +272,120 @@ test('deployArtifact caps batch size at 8 MiB and splits multipart batch on 413'
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('deployArtifact sends sprok.json metadata defaults on v1 starter only and never overwrites/resurrects', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sprok-meta-'));
+  try {
+    mkdirSync(join(dir, 'dist'), { recursive: true });
+    writeFileSync(join(dir, 'dist', 'index.html'), '<h1>built</h1>');
+    writeFileSync(
+      join(dir, 'sprok.json'),
+      JSON.stringify({
+        slug: 'meta-game',
+        description: 'Built from dist.',
+        category: 'game',
+        tags: ['arcade', 'retro'],
+        deploy: { dir: 'dist' },
+      }),
+    );
+
+    const runScenario = async (remoteArt) => {
+      let committed = null;
+      const fetchImpl = async (url, init = {}) => {
+        const u = String(url);
+        if (u.includes('/api/v1/artifacts/meta-game?files=1')) {
+          return new Response(JSON.stringify(remoteArt), { status: 200 });
+        }
+        if (u.endsWith('/uploads') && init.method === 'POST') {
+          return new Response(JSON.stringify({ id: 'up_1', request_bytes: 8 * 1024 * 1024 }), {
+            status: 201,
+          });
+        }
+        if (u.endsWith('/files') && init.method === 'POST') {
+          return new Response(JSON.stringify({ ok: true }), { status: 200 });
+        }
+        if (u.endsWith('/commit') && init.method === 'POST') {
+          committed = JSON.parse(init.body);
+          return new Response(JSON.stringify({ version: (remoteArt.version || 0) + 1 }), {
+            status: 200,
+          });
+        }
+        return new Response('{}', { status: 404 });
+      };
+      const cfg = loadConfig({ cwd: dir, flags: { url: 'https://sprokify.com', mode: 'live' } });
+      await deployArtifact(
+        cfg,
+        { token: 'tok', source: 'token', grantedMode: null },
+        { fetchImpl, log: () => {} },
+      );
+      return committed;
+    };
+
+    // v1 empty starter receives all three defaults even though sprok.json sits outside dist/
+    const c1 = await runScenario({
+      id: 'a1',
+      slug: 'meta-game',
+      version: 1,
+      description: null,
+      category: null,
+      tags: [],
+      files: [],
+    });
+    assert.deepEqual(c1, {
+      description: 'Built from dist.',
+      category: 'game',
+      tags: ['arcade', 'retro'],
+    });
+
+    // v1 with existing values keeps them untouched
+    const c2 = await runScenario({
+      id: 'a1',
+      slug: 'meta-game',
+      version: 1,
+      description: 'Existing desc',
+      category: 'toy',
+      tags: ['custom'],
+      files: [],
+    });
+    assert.deepEqual(c2, {});
+
+    // v2 with cleared metadata must NOT resurrect defaults
+    const c3 = await runScenario({
+      id: 'a1',
+      slug: 'meta-game',
+      version: 2,
+      description: null,
+      category: null,
+      tags: [],
+      files: [],
+    });
+    assert.deepEqual(c3, {});
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('runInit encodes optional description, category, and tags into sprok.json', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sprok-init-meta-'));
+  try {
+    writeFileSync(join(dir, 'index.html'), '<h1>ok</h1>');
+    const info = await runInit({
+      cwd: dir,
+      flags: {
+        slug: 'my-game',
+        repo: 'org/my-game',
+        branch: 'main',
+        description: 'Fast arcade racer.',
+        category: 'game',
+        tags: 'racing,arcade',
+      },
+      log: () => {},
+    });
+    const manifest = JSON.parse(readFileSync(info.manifestPath, 'utf8'));
+    assert.equal(manifest.description, 'Fast arcade racer.');
+    assert.equal(manifest.category, 'game');
+    assert.deepEqual(manifest.tags, ['racing', 'arcade']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

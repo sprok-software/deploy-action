@@ -63,6 +63,9 @@ Options:
   --cover <file>       Cover PNG/JPEG/WebP
   --playtest           Run headless playtest before promoting live
   --create             Create private artifact if missing (API token only)
+  --description <text> Initial description default (creation / initial import / init)
+  --category <id>      Initial category default (e.g. game, toy, tool)
+  --tags <list>        Initial comma-separated tags default
   --force              Commit even if no files changed
   --bind               (init) Bind repository for keyless GitHub OIDC
   --static             (init) Skip package.json build step detection

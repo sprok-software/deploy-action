@@ -58,15 +58,15 @@ inputs:
     required: false
     default: ''
   category:
-    description: Category when creating a new artifact (e.g. game, app).
+    description: Initial category default when creating or importing an artifact (e.g. game, app).
     required: false
     default: ''
   tags:
-    description: Comma-separated tags when creating a new artifact.
+    description: Initial comma-separated tags default when creating or importing an artifact.
     required: false
     default: ''
   description:
-    description: Description when creating a new artifact.
+    description: Initial description default when creating or importing an artifact.
     required: false
     default: ''
   pr-comment:

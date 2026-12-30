@@ -1,6 +1,6 @@
 {
   "name": "@sprok/cli",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "description": "Standalone CLI and GitHub Action for deploying repositories to Sprok with SHA-256 delta uploads, draft previews, playtests, and keyless GitHub OIDC.",
   "type": "module",
   "license": "MIT",

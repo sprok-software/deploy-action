@@ -1,0 +1,142 @@
+name: Deploy to Sprok
+description: Deploy a static or built repository to Sprok using SHA-256 delta uploads, draft previews, playtests, and keyless GitHub OIDC.
+branding:
+  icon: upload-cloud
+  color: orange
+
+inputs:
+  slug:
+    description: Artifact slug or id (defaults to sprok.json "slug", then repository name).
+    required: false
+    default: ''
+  url:
+    description: Sprok origin URL (e.g. https://sprokify.com).
+    required: false
+    default: https://sprokify.com
+  dir:
+    description: Directory containing the files to deploy (defaults to sprok.json deploy.dir, dist/, build/, or .).
+    required: false
+    default: ''
+  include:
+    description: Comma- or newline-separated glob patterns to include (overrides sprok.json deploy.include).
+    required: false
+    default: ''
+  exclude:
+    description: Comma- or newline-separated glob patterns to exclude (merged with defaults or overrides sprok.json deploy.exclude).
+    required: false
+    default: ''
+  notes:
+    description: Path to release-note JSON file ({"note","changes"}) relative to repository root.
+    required: false
+    default: ''
+  rules:
+    description: Path to rules JSON file relative to repository root.
+    required: false
+    default: ''
+  schema:
+    description: Path to schema JSON file relative to repository root.
+    required: false
+    default: ''
+  cover:
+    description: Path to cover PNG/JPEG/WebP image relative to repository root.
+    required: false
+    default: ''
+  mode:
+    description: Deploy mode — auto (draft on pull_request, live otherwise), draft, live, or promote.
+    required: false
+    default: auto
+  playtest:
+    description: Run Sprok headless playtest on draft before promoting live.
+    required: false
+    default: 'false'
+  create:
+    description: Create the artifact as private if it does not exist yet (requires an API token).
+    required: false
+    default: 'false'
+  title:
+    description: Title when creating a new artifact.
+    required: false
+    default: ''
+  category:
+    description: Category when creating a new artifact (e.g. game, app).
+    required: false
+    default: ''
+  tags:
+    description: Comma-separated tags when creating a new artifact.
+    required: false
+    default: ''
+  description:
+    description: Description when creating a new artifact.
+    required: false
+    default: ''
+  pr-comment:
+    description: Upsert a preview link comment on same-repo pull requests using GITHUB_TOKEN.
+    required: false
+    default: 'true'
+  force:
+    description: Commit even when zero files changed (e.g. to update notes or re-run playtest).
+    required: false
+    default: 'false'
+  token:
+    description: Optional Sprok API token. Omit to use keyless GitHub OIDC (requires permissions.id-token=write).
+    required: false
+    default: ''
+
+outputs:
+  version:
+    description: Live artifact version number after deploy/promote.
+    value: ${{ steps.deploy.outputs.version }}
+  url:
+    description: Live artifact URL.
+    value: ${{ steps.deploy.outputs.url }}
+  draft_url:
+    description: Draft preview URL when staged as a draft.
+    value: ${{ steps.deploy.outputs.draft_url }}
+  mode:
+    description: Effective deploy mode used (draft, live, or promote).
+    value: ${{ steps.deploy.outputs.mode }}
+  files_uploaded:
+    description: Number of changed or new files uploaded.
+    value: ${{ steps.deploy.outputs.files_uploaded }}
+  files_reused:
+    description: Number of unchanged files reused by SHA-256 hash.
+    value: ${{ steps.deploy.outputs.files_reused }}
+  files_deleted:
+    description: Number of stale files removed.
+    value: ${{ steps.deploy.outputs.files_deleted }}
+  playtest_status:
+    description: Headless playtest verdict when playtest=true.
+    value: ${{ steps.deploy.outputs.playtest_status }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+    - id: deploy
+      name: Run sprok-deploy
+      shell: bash
+      env:
+        SPROK_URL: ${{ inputs.url }}
+        SPROK_SLUG: ${{ inputs.slug }}
+        SPROK_DIR_INPUT: ${{ inputs.dir }}
+        SPROK_INCLUDE: ${{ inputs.include }}
+        SPROK_EXCLUDE: ${{ inputs.exclude }}
+        SPROK_NOTES: ${{ inputs.notes }}
+        SPROK_RULES: ${{ inputs.rules }}
+        SPROK_SCHEMA: ${{ inputs.schema }}
+        SPROK_COVER: ${{ inputs.cover }}
+        SPROK_MODE: ${{ inputs.mode }}
+        SPROK_PLAYTEST: ${{ inputs.playtest }}
+        SPROK_CREATE: ${{ inputs.create }}
+        SPROK_TITLE: ${{ inputs.title }}
+        SPROK_CATEGORY: ${{ inputs.category }}
+        SPROK_TAGS: ${{ inputs.tags }}
+        SPROK_DESCRIPTION: ${{ inputs.description }}
+        SPROK_PR_COMMENT: ${{ inputs.pr-comment }}
+        SPROK_FORCE: ${{ inputs.force }}
+        SPROK_TOKEN: ${{ inputs.token || env.SPROK_TOKEN }}
+        GITHUB_TOKEN: ${{ github.token }}
+      run: node "${{ github.action_path }}/bin/sprok-deploy.mjs" deploy

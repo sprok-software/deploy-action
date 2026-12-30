@@ -1,0 +1,20 @@
+{
+  "name": "@sprok/cli",
+  "version": "1.0.0",
+  "description": "Standalone CLI and GitHub Action for deploying repositories to Sprok with SHA-256 delta uploads, draft previews, playtests, and keyless GitHub OIDC.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "sprok-deploy": "./bin/sprok-deploy.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sprok-software/deploy-action.git"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

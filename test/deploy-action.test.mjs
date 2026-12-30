@@ -221,3 +221,54 @@ test('runInit generates sprok.json and workflow YAML, collectFiles skips dotfile
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('deployArtifact caps batch size at 8 MiB and splits multipart batch on 413', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sprok-413-'));
+  const uploads = [];
+  let failedOnce = false;
+  try {
+    writeFileSync(join(dir, 'index.html'), '<h1>ok</h1>');
+    // 3 files x 3 MiB = 9 MiB (> 8 MiB cap, well below advertised 64 MiB).
+    writeFileSync(join(dir, 'a.bin'), Buffer.alloc(3 * 1024 * 1024, 1));
+    writeFileSync(join(dir, 'b.bin'), Buffer.alloc(3 * 1024 * 1024, 2));
+    writeFileSync(join(dir, 'c.bin'), Buffer.alloc(3 * 1024 * 1024, 3));
+    const fetchImpl = async (url, init = {}) => {
+      const u = String(url);
+      if (u.includes('/api/v1/artifacts/my-game')) {
+        return new Response(
+          JSON.stringify({ id: 'art_1', slug: 'my-game', files: [], version: 1, url: 'https://sprokify.com/a/my-game' }),
+          { status: 200 },
+        );
+      }
+      if (u.endsWith('/api/v1/artifacts/art_1/uploads') && init.method === 'POST') {
+        return new Response(JSON.stringify({ id: 'up_1', request_bytes: 67108864 }), { status: 201 });
+      }
+      if (u.endsWith('/api/v1/artifacts/art_1/uploads/up_1/files') && init.method === 'POST') {
+        const names = [...init.body.keys()];
+        uploads.push(names);
+        if (!failedOnce && names.length > 1) {
+          failedOnce = true;
+          return new Response('Payload Too Large', { status: 413 });
+        }
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      }
+      if (u.endsWith('/api/v1/artifacts/art_1/uploads/up_1/commit')) {
+        return new Response(JSON.stringify({ version: 2, url: 'https://sprokify.com/a/my-game' }), { status: 200 });
+      }
+      return new Response('{}', { status: 404 });
+    };
+    const cfg = loadConfig({ cwd: dir, flags: { url: 'https://sprokify.com', slug: 'my-game', mode: 'live', dir: '.' } });
+    const res = await deployArtifact(
+      cfg,
+      { token: 'tok_test', source: 'token', grantedMode: null },
+      { fetchImpl, log: () => {} },
+    );
+    assert.equal(res.version, 2);
+    assert.ok(failedOnce, 'expected at least one 413 retry');
+    // Must never send all 9 MiB (a.bin+b.bin+c.bin) in one batch.
+    assert.ok(uploads.every((names) => names.length < 4), `expected split batches, got ${JSON.stringify(uploads)}`);
+    assert.equal(uploads.filter((n) => n.includes('a.bin')).length >= 1, true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
